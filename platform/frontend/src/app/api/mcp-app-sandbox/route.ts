@@ -1,61 +1,27 @@
 import { NextResponse } from "next/server";
 
+const DEFAULT_SANDBOX_URL = "https://sandbox.mcpui.dev";
+
 /**
- * Sandbox proxy endpoint required by @mcp-ui/client's AppRenderer.
- * Serves a minimal sandbox page that can securely receive postMessage content
- * from MCP App resources rendered in iframes.
- * https://modelcontextprotocol.io/docs/extensions/apps
+ * MCP App sandbox endpoint.
+ *
+ * Security note: MCP App HTML is untrusted and must not be executed on the
+ * Archestra origin. Instead of serving a same-origin page that injects and
+ * executes arbitrary HTML/scripts, redirect to a dedicated sandbox origin.
+ *
+ * This preserves compatibility with @mcp-ui/client while avoiding same-origin
+ * XSS against the main app.
  */
 export async function GET() {
-  const sandboxHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; frame-ancestors 'self';" />
-  <title>MCP App Sandbox</title>
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-    #root { width: 100%; height: 100%; }
-  </style>
-</head>
-<body>
-  <div id="root"></div>
-  <script>
-    // MCP App sandbox: receive content via postMessage and render it
-    window.addEventListener('message', function(event) {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data;
-      if (data && data.type === 'mcp-app-render' && data.html) {
-        document.getElementById('root').innerHTML = data.html;
-        // Re-execute scripts in the injected HTML
-        const scripts = document.getElementById('root').querySelectorAll('script');
-        scripts.forEach(function(script) {
-          const newScript = document.createElement('script');
-          if (script.src) {
-            newScript.src = script.src;
-          } else {
-            newScript.textContent = script.textContent;
-          }
-          document.head.appendChild(newScript);
-        });
-      }
-    });
+  const configuredSandboxUrl =
+    process.env.MCP_UI_SANDBOX_URL?.trim() || DEFAULT_SANDBOX_URL;
 
-    // Notify parent that sandbox is ready
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: 'mcp-app-sandbox-ready' }, window.location.origin);
-    }
-  </script>
-</body>
-</html>`;
-
-  return new NextResponse(sandboxHtml, {
+  return NextResponse.redirect(configuredSandboxUrl, {
+    status: 307,
     headers: {
-      "Content-Type": "text/html",
-      "X-Frame-Options": "SAMEORIGIN",
-      "Content-Security-Policy":
-        "default-src 'self' 'unsafe-inline' data: blob:; frame-ancestors 'self';",
+      "Cache-Control": "no-store",
+      Vary: "Accept",
+      "Referrer-Policy": "no-referrer",
     },
   });
 }
