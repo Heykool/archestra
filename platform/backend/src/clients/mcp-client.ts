@@ -17,7 +17,6 @@ import config from "@/config";
 import { McpServerRuntimeManager } from "@/k8s/mcp-server-runtime";
 import logger from "@/logging";
 import {
-  AgentConnectorAssignmentModel,
   InternalMcpCatalogModel,
   McpHttpSessionModel,
   McpServerModel,
