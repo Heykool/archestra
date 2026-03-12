@@ -1766,9 +1766,26 @@ class McpClient {
       const mcpServer = mcpServers[0];
       if (!mcpServer) continue;
 
-      const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
-      const transport = await this.getTransport(catalogItem, mcpServer.id, secrets);
-      const client = new Client({ name: "archestra-platform", version: "1.0.0" }, { capabilities: {} });
+      const secretsResult = await this.fetchSecretsForMcpServer(
+        mcpServer.id,
+        {
+          id: `list-resources-${catalogId}`,
+          name: "resources/list",
+          arguments: {},
+        },
+        agentId,
+      );
+      if ("error" in secretsResult) continue;
+
+      const transport = await this.getTransport(
+        catalogItem,
+        mcpServer.id,
+        secretsResult.secrets,
+      );
+      const client = new Client(
+        { name: "archestra-platform", version: "1.0.0" },
+        { capabilities: {} },
+      );
 
       try {
         await Promise.race([client.connect(transport), this.createTimeout(10000, "Connection timeout")]);
@@ -1807,9 +1824,26 @@ class McpClient {
       const mcpServer = mcpServers[0];
       if (!mcpServer) continue;
 
-      const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
-      const transport = await this.getTransport(catalogItem, mcpServer.id, secrets);
-      const client = new Client({ name: "archestra-platform", version: "1.0.0" }, { capabilities: {} });
+      const secretsResult = await this.fetchSecretsForMcpServer(
+        mcpServer.id,
+        {
+          id: `read-resource-${catalogId}`,
+          name: "resources/read",
+          arguments: { uri },
+        },
+        agentId,
+      );
+      if ("error" in secretsResult) continue;
+
+      const transport = await this.getTransport(
+        catalogItem,
+        mcpServer.id,
+        secretsResult.secrets,
+      );
+      const client = new Client(
+        { name: "archestra-platform", version: "1.0.0" },
+        { capabilities: {} },
+      );
 
       try {
         await Promise.race([client.connect(transport), this.createTimeout(10000, "Connection timeout")]);

@@ -125,14 +125,14 @@ export async function createAgentServer(
     // the agent's actual knowledge base names and connector types
     const kbToolDescription = await buildKnowledgeSourcesDescription(agentId);
 
-    const toolsList = mcpTools.map(({ name, description, parameters }) => ({
-      name,
-      title: archestraToolTitles.get(name) || name,
+    const toolsList = mcpTools.map((tool) => ({
+      name: tool.name,
+      title: archestraToolTitles.get(tool.name) || tool.name,
       description:
-        name === TOOL_QUERY_KNOWLEDGE_SOURCES_FULL_NAME && kbToolDescription
+        tool.name === TOOL_QUERY_KNOWLEDGE_SOURCES_FULL_NAME && kbToolDescription
           ? kbToolDescription
-          : description,
-      inputSchema: parameters,
+          : tool.description,
+      inputSchema: tool.parameters,
       annotations: {},
       _meta: (tool as Tool & { _meta?: Record<string, unknown> })._meta || {},
     }));
