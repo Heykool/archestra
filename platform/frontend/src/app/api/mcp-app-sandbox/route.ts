@@ -44,7 +44,7 @@ export async function GET() {
 
     // Notify parent that sandbox is ready
     if (window.parent !== window) {
-      window.parent.postMessage({ type: 'mcp-app-sandbox-ready' }, '*');
+      window.parent.postMessage({ type: 'mcp-app-sandbox-ready' }, window.location.origin);
     }
   </script>
 </body>

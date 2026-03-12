@@ -22,7 +22,7 @@ export function McpAppRenderer({
   toolResult,
   agentId,
 }: McpAppRendererProps) {
-  const mcpClientPair = useMcpClient(agentId);
+  const mcpClient = useMcpClient(agentId);
 
   const handleOpenLink = useCallback(({ url }: { url: string }) => {
     window.open(url, "_blank", "noopener,noreferrer");
@@ -34,7 +34,7 @@ export function McpAppRenderer({
       style={{ minHeight: 200 }}
     >
       <AppRenderer
-        client={mcpClientPair?.client}
+        client={mcpClient}
         toolName={toolName}
         sandbox={{ url: "/api/mcp-app-sandbox" }}
         toolInput={toolInput}

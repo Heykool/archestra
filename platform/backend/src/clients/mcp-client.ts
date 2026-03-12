@@ -1762,7 +1762,8 @@ class McpClient {
       if (!catalogItem) continue;
 
       // Find a running server instance for this catalog item
-      const mcpServer = await McpServerModel.findByAgentAndCatalog(agentId, catalogId);
+      const mcpServers = await McpServerModel.findByCatalogId(catalogId);
+      const mcpServer = mcpServers[0];
       if (!mcpServer) continue;
 
       const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
@@ -1802,7 +1803,8 @@ class McpClient {
       const catalogItem = await InternalMcpCatalogModel.findById(catalogId);
       if (!catalogItem) continue;
 
-      const mcpServer = await McpServerModel.findByAgentAndCatalog(agentId, catalogId);
+      const mcpServers = await McpServerModel.findByCatalogId(catalogId);
+      const mcpServer = mcpServers[0];
       if (!mcpServer) continue;
 
       const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
