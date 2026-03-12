@@ -17,6 +17,7 @@ import config from "@/config";
 import { McpServerRuntimeManager } from "@/k8s/mcp-server-runtime";
 import logger from "@/logging";
 import {
+  AgentConnectorAssignmentModel,
   InternalMcpCatalogModel,
   McpHttpSessionModel,
   McpServerModel,
@@ -1739,6 +1740,88 @@ class McpClient {
     } finally {
       await client.close().catch(() => {});
     }
+  }
+
+  /**
+   * MCP Apps: List resources from all upstream MCP servers for an agent.
+   * Used by the MCP Gateway to proxy resources/list requests.
+   */
+  async listResourcesForAgent(params: {
+    agentId: string;
+    tokenAuth?: TokenAuthContext;
+  }): Promise<{ resources: Array<{ uri: string; name: string; mimeType?: string }> }> {
+    const { agentId } = params;
+    const allResources: Array<{ uri: string; name: string; mimeType?: string }> = [];
+
+    // Get unique catalog IDs for this agent's tools
+    const tools = await ToolModel.getMcpToolsByAgent(agentId);
+    const catalogIds = [...new Set(tools.map((t) => t.catalogId).filter(Boolean))];
+
+    for (const catalogId of catalogIds) {
+      if (!catalogId) continue;
+      const catalogItem = await InternalMcpCatalogModel.findById(catalogId);
+      if (!catalogItem) continue;
+
+      // Find a running server instance for this catalog item
+      const mcpServer = await McpServerModel.findByAgentAndCatalog(agentId, catalogId);
+      if (!mcpServer) continue;
+
+      const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
+      const transport = await this.getTransport(catalogItem, mcpServer.id, secrets);
+      const client = new Client({ name: "archestra-platform", version: "1.0.0" }, { capabilities: {} });
+
+      try {
+        await Promise.race([client.connect(transport), this.createTimeout(10000, "Connection timeout")]);
+        const result = await Promise.race([client.listResources(), this.createTimeout(10000, "listResources timeout")]) as { resources?: Array<{ uri: string; name: string; mimeType?: string }> };
+        if (result?.resources) allResources.push(...result.resources);
+      } catch {
+        // Server doesn't support resources — skip silently
+      } finally {
+        await client.close().catch(() => {});
+      }
+    }
+
+    return { resources: allResources };
+  }
+
+  /**
+   * MCP Apps: Read a resource from upstream MCP servers for an agent.
+   * Tries each connected server until one returns the resource.
+   */
+  async readResourceForAgent(params: {
+    agentId: string;
+    uri: string;
+    tokenAuth?: TokenAuthContext;
+  }): Promise<unknown> {
+    const { agentId, uri } = params;
+
+    const tools = await ToolModel.getMcpToolsByAgent(agentId);
+    const catalogIds = [...new Set(tools.map((t) => t.catalogId).filter(Boolean))];
+
+    for (const catalogId of catalogIds) {
+      if (!catalogId) continue;
+      const catalogItem = await InternalMcpCatalogModel.findById(catalogId);
+      if (!catalogItem) continue;
+
+      const mcpServer = await McpServerModel.findByAgentAndCatalog(agentId, catalogId);
+      if (!mcpServer) continue;
+
+      const secrets = await this.fetchSecretsForMcpServer({ mcpServerId: mcpServer.id, agentId });
+      const transport = await this.getTransport(catalogItem, mcpServer.id, secrets);
+      const client = new Client({ name: "archestra-platform", version: "1.0.0" }, { capabilities: {} });
+
+      try {
+        await Promise.race([client.connect(transport), this.createTimeout(10000, "Connection timeout")]);
+        const result = await Promise.race([client.readResource({ uri }), this.createTimeout(15000, "readResource timeout")]);
+        if (result) return result;
+      } catch {
+        // This server doesn't own this resource — try next
+      } finally {
+        await client.close().catch(() => {});
+      }
+    }
+
+    return null;
   }
 
   /**

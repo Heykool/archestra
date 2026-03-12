@@ -611,6 +611,67 @@ async function ensureExistingUsersHavePersonalChatAgents(): Promise<void> {
   }
 }
 
+/**
+ * Seeds MCP Apps catalog entries: excalidraw-mcp and n8n-mcp.
+ * These demonstrate MCP Apps support (https://modelcontextprotocol.io/docs/extensions/apps).
+ */
+async function seedMcpAppsCatalog(): Promise<void> {
+  // excalidraw-mcp: MCP App with interactive Excalidraw drawing canvas
+  const existingExcalidraw = await InternalMcpCatalogModel.findByName("excalidraw-mcp");
+  if (!existingExcalidraw) {
+    await InternalMcpCatalogModel.create({
+      name: "excalidraw-mcp",
+      description:
+        "Interactive Excalidraw diagram editor delivered as an MCP App. Returns an interactive drawing canvas " +
+        "directly in the chat UI via the MCP Apps spec (_meta.ui.resourceUri). Supports viewport control and " +
+        "fullscreen editing. Repository: https://github.com/excalidraw/excalidraw-mcp",
+      serverType: "remote",
+      requiresAuth: false,
+      remoteConfig: {
+        serverUrl: "https://excalidraw-mcp.vercel.app/mcp",
+        transportType: "streamable-http",
+      },
+    });
+    logger.info("Seeded excalidraw-mcp MCP App catalog entry");
+  }
+
+  // n8n-mcp: n8n workflow automation documentation and management via MCP
+  const existingN8n = await InternalMcpCatalogModel.findByName("n8n-mcp");
+  if (!existingN8n) {
+    await InternalMcpCatalogModel.create({
+      name: "n8n-mcp",
+      description:
+        "Comprehensive MCP server for n8n workflow automation. Provides AI assistants with access to 1,084+ n8n nodes, " +
+        "workflow templates, and live n8n instance management. " +
+        "Repository: https://github.com/czlonkowski/n8n-mcp",
+      serverType: "local",
+      requiresAuth: false,
+      localConfig: {
+        command: "npx",
+        arguments: ["n8n-mcp"],
+        transportType: "stdio",
+        environment: [
+          {
+            key: "MCP_MODE",
+            type: "plain_text",
+            promptOnInstallation: false,
+            required: false,
+            description: "MCP transport mode (default: stdio)",
+          },
+          {
+            key: "LOG_LEVEL",
+            type: "plain_text",
+            promptOnInstallation: false,
+            required: false,
+            description: "Log level (default: error)",
+          },
+        ],
+      },
+    });
+    logger.info("Seeded n8n-mcp workflow automation catalog entry");
+  }
+}
+
 export async function seedRequiredStartingData(): Promise<void> {
   ensureEncryptionKeyAvailable();
   await migrateSecretsToEncrypted();
@@ -625,6 +686,7 @@ export async function seedRequiredStartingData(): Promise<void> {
   await seedPlaywrightCatalog();
   await migratePlaywrightToolsToDynamicCredential();
   await seedTestMcpServer();
+  await seedMcpAppsCatalog();
   await seedTeamTokens();
   await seedChatApiKeysFromEnv();
   // Ensure all existing members have a personal default chat agent

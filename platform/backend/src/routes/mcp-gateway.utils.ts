@@ -4,6 +4,8 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
@@ -95,6 +97,7 @@ export async function createAgentServer(
     {
       capabilities: {
         tools: { listChanged: false },
+        resources: { listChanged: false },
       },
     },
   );
@@ -131,7 +134,7 @@ export async function createAgentServer(
           : description,
       inputSchema: parameters,
       annotations: {},
-      _meta: {},
+      _meta: (tool as Tool & { _meta?: Record<string, unknown> })._meta || {},
     }));
 
     // Log tools/list request
@@ -155,6 +158,18 @@ export async function createAgentServer(
     }
 
     return { tools: toolsList };
+  });
+
+  // MCP Apps: proxy resources/list from upstream MCP servers
+  server.setRequestHandler(ListResourcesRequestSchema, async () => {
+    return await mcpClient.listResourcesForAgent({ agentId, tokenAuth });
+  });
+
+  // MCP Apps: proxy resources/read from upstream MCP servers
+  server.setRequestHandler(ReadResourceRequestSchema, async ({ params: { uri } }) => {
+    const result = await mcpClient.readResourceForAgent({ agentId, uri, tokenAuth });
+    if (!result) throw new Error(`Resource not found: ${uri}`);
+    return result;
   });
 
   server.setRequestHandler(

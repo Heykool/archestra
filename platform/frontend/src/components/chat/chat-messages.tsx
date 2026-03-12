@@ -33,6 +33,10 @@ import {
   ToolInput,
   ToolOutput,
 } from "@/components/ai-elements/tool";
+import {
+  McpAppRenderer,
+  extractMcpAppMeta,
+} from "@/components/chat/mcp-app-renderer";
 import { Button } from "@/components/ui/button";
 import { useHasPermissions } from "@/lib/auth.query";
 import { useUpdateChatMessage } from "@/lib/chat-message.query";
@@ -1175,6 +1179,20 @@ function MessageTool({
             errorText={errorText}
           />
         )}
+        {/* MCP Apps: render interactive UI if tool result has _meta.ui.resourceUri */}
+        {toolResultPart &&
+          (() => {
+            const mcpMeta = extractMcpAppMeta(toolResultPart.output);
+            if (!mcpMeta?.ui?.resourceUri) return null;
+            return (
+              <McpAppRenderer
+                toolName={toolName}
+                toolInput={part.input}
+                toolResult={toolResultPart.output}
+                agentId={agentId}
+              />
+            );
+          })()}
       </ToolContent>
     </Tool>
   );
